@@ -1,0 +1,846 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>IRC 6WD Rover Drivetrain & Energy Sizing Simulator</title>
+  <meta name="description" content="Interactive engineering calculator for International Rover Challenge (IRC) 6WD rover drivetrain sizing, user-configurable base motor specs, gearbox reduction ratio, and dynamic battery capacity optimization.">
+  
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  
+  <!-- Custom Stylesheet -->
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+  <!-- =============================================================
+       TOP NAVIGATION BAR
+  ============================================================= -->
+  <header>
+    <div class="header-inner">
+      <div style="display: flex; align-items: center; gap: 14px;">
+        <div style="width: 40px; height: 40px; border-radius: 10px; background: linear-gradient(135deg, #0284c7, #3b82f6); display: flex; align-items: center; justify-content: center; box-shadow: 0 0 16px rgba(56, 189, 248, 0.4); font-size: 20px;">
+          🚀
+        </div>
+        <div>
+          <div style="display: flex; align-items: center; gap: 8px;">
+            <h1 style="font-size: 1.15rem; font-weight: 800; color: #f8fafc; letter-spacing: -0.02em;">IRC ROVER DRIVETRAIN & ENERGY SIMULATOR</h1>
+            <span class="badge badge-emerald">✓ DYNAMIC MOTOR ENGINE</span>
+          </div>
+          <p style="font-size: 0.78rem; color: #94a3b8;">User-Configurable Base Motor + Gearbox Ratio + Battery Lab</p>
+        </div>
+      </div>
+
+      <!-- Quick Actions & Dynamic Report Generator -->
+      <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+        <span style="font-size: 0.75rem; color: #64748b; font-weight: 700;">PRESETS:</span>
+        <button id="btn-preset-baseline" class="btn btn-secondary" style="padding: 5px 10px; font-size: 0.75rem;">
+          🔴 45° Red Soil
+        </button>
+        <button id="btn-preset-flat" class="btn btn-secondary" style="padding: 5px 10px; font-size: 0.75rem;">
+          🏁 Flat (0°)
+        </button>
+        
+        <!-- Live Dynamic Report Button -->
+        <button id="btn-generate-report" class="btn btn-primary" style="padding: 6px 14px; font-size: 0.78rem;">
+          ⚡ Generate PDF with My Motor Specs
+        </button>
+      </div>
+    </div>
+
+    <!-- Navigation Tabs -->
+    <div class="nav-tabs">
+      <button class="nav-tab-btn active" data-tab="overview">📊 Overview & Telemetry</button>
+      <button class="nav-tab-btn" data-tab="motor-config">⚙️ Motor & Gearbox Configurator</button>
+      <button class="nav-tab-btn" data-tab="battery">🔋 Power & Battery Lab</button>
+      <button class="nav-tab-btn" data-tab="tractive">📐 Step-by-Step Physics</button>
+      <button class="nav-tab-btn" data-tab="audit">📝 Audit & Correction Log</button>
+    </div>
+  </header>
+
+  <!-- Notification Banner -->
+  <div id="report-gen-status" style="display: none; width: 100%; padding: 8px 24px; background: #0f172a; border-bottom: 1px solid rgba(56, 189, 248, 0.3); font-size: 0.8rem; text-align: center; font-weight: 600;"></div>
+
+  <!-- =============================================================
+       MAIN WORKSPACE
+  ============================================================= -->
+  <main class="main-content">
+
+    <!-- -----------------------------------------------------------
+         LEFT COLUMN: PARAMETER TUNER
+    ----------------------------------------------------------- -->
+    <aside style="display: flex; flex-direction: column; gap: 16px;">
+      
+      <!-- Rover & Terramechanics Card -->
+      <div class="glass-card" style="padding: 20px;">
+        <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px;">
+          <h2 style="font-size: 0.95rem; font-weight: 700; color: #f8fafc; display: flex; align-items: center; gap: 6px;">
+            🎛️ Vehicle & Terramechanics
+          </h2>
+          <button id="btn-reset" style="background: none; border: none; color: #64748b; cursor: pointer; font-size: 0.75rem;" title="Reset parameters">
+            ↺ Reset
+          </button>
+        </div>
+
+        <div style="display: flex; flex-direction: column; gap: 12px;">
+          
+          <!-- Rover Mass -->
+          <div>
+            <div style="display: flex; justify-content: space-between; font-size: 0.8rem; color: #94a3b8; margin-bottom: 4px;">
+              <span>Rover Mass (m)</span>
+              <span id="input-mass-val" class="mono" style="color: #38bdf8; font-weight: 600;">65 kg</span>
+            </div>
+            <input id="input-mass" type="range" min="30" max="120" step="1" value="65">
+          </div>
+
+          <!-- Slope Angle -->
+          <div>
+            <div style="display: flex; justify-content: space-between; font-size: 0.8rem; color: #94a3b8; margin-bottom: 4px;">
+              <span>Incline Slope (θ)</span>
+              <span id="input-slope-val" class="mono" style="color: #f59e0b; font-weight: 600;">45° (100% Grade)</span>
+            </div>
+            <input id="input-slope" type="range" min="0" max="60" step="1" value="45">
+          </div>
+
+          <!-- Wheel Radius -->
+          <div>
+            <div style="display: flex; justify-content: space-between; font-size: 0.8rem; color: #94a3b8; margin-bottom: 4px;">
+              <span>Wheel Radius (R)</span>
+              <span id="input-radius-val" class="mono" style="color: #38bdf8; font-weight: 600;">15 cm (0.15 m)</span>
+            </div>
+            <input id="input-radius" type="range" min="0.08" max="0.25" step="0.01" value="0.15">
+          </div>
+
+          <!-- Rolling Resistance -->
+          <div>
+            <div style="display: flex; justify-content: space-between; font-size: 0.8rem; color: #94a3b8; margin-bottom: 4px;">
+              <span>Rolling Resistance (Crr)</span>
+              <span id="input-crr-val" class="mono" style="color: #38bdf8; font-weight: 600;">0.05</span>
+            </div>
+            <input id="input-crr" type="range" min="0.01" max="0.15" step="0.005" value="0.05">
+          </div>
+
+          <!-- Safety Factor -->
+          <div>
+            <div style="display: flex; justify-content: space-between; font-size: 0.8rem; color: #94a3b8; margin-bottom: 4px;">
+              <span>Design Safety Factor (SF)</span>
+              <span id="input-sf-val" class="mono" style="color: #10b981; font-weight: 600;">2.0×</span>
+            </div>
+            <input id="input-sf" type="range" min="1.0" max="3.5" step="0.1" value="2.0">
+          </div>
+
+          <!-- Number of Wheels & Course Distance -->
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
+            <div>
+              <label style="font-size: 0.75rem; color: #94a3b8; display: block; margin-bottom: 4px;">Driven Wheels</label>
+              <input id="input-wheels" type="number" min="4" max="8" step="2" value="6">
+            </div>
+            <div>
+              <label style="font-size: 0.75rem; color: #94a3b8; display: block; margin-bottom: 4px;">Course (m)</label>
+              <input id="input-dist" type="number" min="100" max="2000" step="50" value="500">
+            </div>
+          </div>
+
+          <!-- Traversal & Mission Times -->
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
+            <div>
+              <label style="font-size: 0.75rem; color: #94a3b8; display: block; margin-bottom: 4px;">Course Time (min)</label>
+              <input id="input-course-time" type="number" min="10" max="120" step="5" value="30">
+            </div>
+            <div>
+              <label style="font-size: 0.75rem; color: #94a3b8; display: block; margin-bottom: 4px;">Mission Time (min)</label>
+              <input id="input-mission-time" type="number" min="10" max="180" step="5" value="40">
+            </div>
+          </div>
+
+        </div>
+      </div>
+
+      <!-- Quick Geared Motor Summary Card -->
+      <div class="glass-panel" style="padding: 16px; border-left: 3px solid #38bdf8;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+          <h3 style="font-size: 0.85rem; font-weight: 700; color: #38bdf8;">
+            ⚡ Geared Output Specs
+          </h3>
+          <span class="badge badge-blue">Dynamic</span>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 4px; font-size: 0.75rem; color: #cbd5e1;">
+          <div style="display: flex; justify-content: space-between;">
+            <span style="color: #94a3b8;">Geared Rated Torque:</span>
+            <span id="stat-geared-rated-torque" class="mono" style="color: #34d399; font-weight: 700;">24.52 N·m</span>
+          </div>
+          <div style="display: flex; justify-content: space-between;">
+            <span style="color: #94a3b8;">Geared Rated Speed:</span>
+            <span id="stat-geared-rated-rpm" class="mono" style="color: #38bdf8; font-weight: 700;">94.0 RPM</span>
+          </div>
+          <div style="display: flex; justify-content: space-between;">
+            <span style="color: #94a3b8;">Base Motor Req Torque:</span>
+            <span id="stat-base-req-torque" class="mono" style="color: #f59e0b; font-weight: 700;">72.7 mN·m</span>
+          </div>
+          <div style="display: flex; justify-content: space-between;">
+            <span style="color: #94a3b8;">Base Motor Req Speed:</span>
+            <span id="stat-base-req-rpm" class="mono" style="color: #f8fafc; font-weight: 700;">3200 RPM</span>
+          </div>
+          <div style="display: flex; justify-content: space-between; border-top: 1px solid rgba(255,255,255,0.06); padding-top: 4px; margin-top: 2px;">
+            <span style="color: #94a3b8;">Continuous Slope Current:</span>
+            <span id="stat-operating-current" class="mono" style="color: #34d399; font-weight: 700;">18.70 A / motor</span>
+          </div>
+        </div>
+      </div>
+
+    </aside>
+
+    <!-- -----------------------------------------------------------
+         RIGHT COLUMN: TAB PANES
+    ----------------------------------------------------------- -->
+    <section>
+      
+      <!-- TAB 1: OVERVIEW & TELEMETRY -->
+      <div id="tab-overview" class="tab-pane active">
+        
+        <!-- Highlights Grid -->
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px;">
+          
+          <div class="glass-card" style="padding: 18px; border-top: 3px solid #38bdf8;">
+            <div style="font-size: 0.72rem; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.05em;">Total Tractive Demand</div>
+            <div class="mono" style="font-size: 1.8rem; font-weight: 800; color: #f8fafc; margin: 4px 0;">
+              <span id="hl-ftotal">473.43</span> <span style="font-size: 1rem; color: #38bdf8;">N</span>
+            </div>
+            <div id="hl-fwheel" style="font-size: 0.75rem; color: #64748b;">78.91 N / wheel (6WD)</div>
+          </div>
+
+          <div class="glass-card" style="padding: 18px; border-top: 3px solid #10b981;">
+            <div style="font-size: 0.72rem; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.05em;">Continuous Gearbox Torque</div>
+            <div class="mono" style="font-size: 1.8rem; font-weight: 800; color: #f8fafc; margin: 4px 0;">
+              <span id="hl-toutput">13.15</span> <span style="font-size: 1rem; color: #10b981;">N·m</span>
+            </div>
+            <div id="hl-toutput-sub" style="font-size: 0.75rem; color: #10b981;">134.1 kg·cm (53.6% rated)</div>
+          </div>
+
+          <div class="glass-card" style="padding: 18px; border-top: 3px solid #f59e0b;">
+            <div style="font-size: 0.72rem; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.05em;">Design Peak Torque (SF=2)</div>
+            <div class="mono" style="font-size: 1.8rem; font-weight: 800; color: #f8fafc; margin: 4px 0;">
+              <span id="hl-tdesign">26.30</span> <span style="font-size: 1rem; color: #f59e0b;">N·m</span>
+            </div>
+            <div id="hl-tdesign-sub" style="font-size: 0.75rem; color: #f59e0b;">268.2 kg·cm shock reserve</div>
+          </div>
+
+          <div class="glass-card" style="padding: 18px; border-top: 3px solid #8b5cf6;">
+            <div style="font-size: 0.72rem; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.05em;">Wheel Rotational Speed</div>
+            <div class="mono" style="font-size: 1.8rem; font-weight: 800; color: #f8fafc; margin: 4px 0;">
+              <span id="hl-rpm">17.7</span> <span style="font-size: 1rem; color: #8b5cf6;">RPM</span>
+            </div>
+            <div id="hl-speed-sub" style="font-size: 0.75rem; color: #8b5cf6;">0.278 m/s (1.00 km/h)</div>
+          </div>
+
+        </div>
+
+        <!-- Master Telemetry Table -->
+        <div class="glass-card" style="padding: 24px;">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
+            <h3 style="font-size: 1.05rem; font-weight: 700; color: #f8fafc;">
+              📊 Master Kinematic & Dynamic Telemetry Summary
+            </h3>
+            <span class="badge badge-emerald">Live Calculated</span>
+          </div>
+
+          <div style="overflow-x: auto;">
+            <table class="styled-table">
+              <thead>
+                <tr>
+                  <th>Parameter / Force Component</th>
+                  <th>Symbol</th>
+                  <th style="text-align: right;">Calculated Value</th>
+                  <th>Units</th>
+                  <th>Physical Role & Boundary</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td style="font-weight: 600; color: #f1f5f9;">Total Gravitational Weight</td>
+                  <td class="mono" style="color: #38bdf8;">W</td>
+                  <td id="val-w" class="mono" style="text-align: right; font-weight: 700; color: #34d399;">637.65</td>
+                  <td style="color: #94a3b8;">N</td>
+                  <td style="color: #64748b; font-size: 0.8rem;">m × g</td>
+                </tr>
+                <tr>
+                  <td style="font-weight: 600; color: #f1f5f9;">Downslope Grade Force</td>
+                  <td class="mono" style="color: #38bdf8;">Fgrade</td>
+                  <td id="val-fgrade" class="mono" style="text-align: right; font-weight: 700; color: #34d399;">450.89</td>
+                  <td style="color: #94a3b8;">N</td>
+                  <td style="color: #64748b; font-size: 0.8rem;">Downslope pull on inclined terrain</td>
+                </tr>
+                <tr>
+                  <td style="font-weight: 600; color: #f1f5f9;">Ground Normal Clamping Force</td>
+                  <td class="mono" style="color: #38bdf8;">N</td>
+                  <td id="val-n" class="mono" style="text-align: right; font-weight: 700; color: #34d399;">450.89</td>
+                  <td style="color: #94a3b8;">N</td>
+                  <td style="color: #64748b; font-size: 0.8rem;">Perpendicular ground clamping load</td>
+                </tr>
+                <tr>
+                  <td style="font-weight: 600; color: #f1f5f9;">Soil Rolling Resistance</td>
+                  <td class="mono" style="color: #38bdf8;">Frr</td>
+                  <td id="val-frr" class="mono" style="text-align: right; font-weight: 700; color: #34d399;">22.54</td>
+                  <td style="color: #94a3b8;">N</td>
+                  <td style="color: #64748b; font-size: 0.8rem;">Crr × Normal load on soft soil</td>
+                </tr>
+                <tr>
+                  <td style="font-weight: 600; color: #f1f5f9;">Total Required Tractive Force</td>
+                  <td class="mono" style="color: #38bdf8;">Ftotal</td>
+                  <td id="val-ftotal" class="mono" style="text-align: right; font-weight: 700; color: #34d399;">473.43</td>
+                  <td style="color: #94a3b8;">N</td>
+                  <td style="color: #64748b; font-size: 0.8rem;">Combined forward thrust needed</td>
+                </tr>
+                <tr>
+                  <td style="font-weight: 600; color: #f1f5f9;">Tractive Force Per Wheel</td>
+                  <td class="mono" style="color: #38bdf8;">Fwheel</td>
+                  <td id="val-fwheel" class="mono" style="text-align: right; font-weight: 700; color: #34d399;">78.91</td>
+                  <td style="color: #94a3b8;">N</td>
+                  <td style="color: #64748b; font-size: 0.8rem;">Distributed equally across wheels</td>
+                </tr>
+                <tr>
+                  <td style="font-weight: 600; color: #f1f5f9;">Continuous Wheel Hub Torque</td>
+                  <td class="mono" style="color: #38bdf8;">Twheel</td>
+                  <td id="val-twheel" class="mono" style="text-align: right; font-weight: 700; color: #34d399;">11.84</td>
+                  <td style="color: #94a3b8;">N·m</td>
+                  <td style="color: #64748b; font-size: 0.8rem;">Axle torque needed at wheel hub</td>
+                </tr>
+                <tr>
+                  <td style="font-weight: 600; color: #f1f5f9;">Gearbox Output Torque Demand</td>
+                  <td class="mono" style="color: #38bdf8;">Toutput</td>
+                  <td id="val-toutput" class="mono" style="text-align: right; font-weight: 700; color: #34d399;">13.15</td>
+                  <td style="color: #94a3b8;">N·m</td>
+                  <td style="color: #64748b; font-size: 0.8rem;">Torque demand before gearbox losses</td>
+                </tr>
+                <tr>
+                  <td style="font-weight: 600; color: #f1f5f9;">Design Peak Torque (with SF)</td>
+                  <td class="mono" style="color: #38bdf8;">Tdesign</td>
+                  <td id="val-tdesign" class="mono" style="text-align: right; font-weight: 700; color: #34d399;">26.30</td>
+                  <td style="color: #94a3b8;">N·m</td>
+                  <td style="color: #64748b; font-size: 0.8rem;">Peak shock & obstacle reserve</td>
+                </tr>
+                <tr>
+                  <td style="font-weight: 600; color: #f1f5f9;">Wheel Rotational Speed</td>
+                  <td class="mono" style="color: #38bdf8;">Nrpm</td>
+                  <td id="val-rpm" class="mono" style="text-align: right; font-weight: 700; color: #34d399;">17.68</td>
+                  <td style="color: #94a3b8;">RPM</td>
+                  <td style="color: #64748b; font-size: 0.8rem;">Required wheel shaft RPM</td>
+                </tr>
+                <tr>
+                  <td style="font-weight: 600; color: #f1f5f9;">Typical Mission Drivetrain Current</td>
+                  <td class="mono" style="color: #38bdf8;">Itotal,typ</td>
+                  <td id="val-itotal-typ" class="mono" style="text-align: right; font-weight: 700; color: #34d399;">70.44</td>
+                  <td style="color: #94a3b8;">A</td>
+                  <td style="color: #64748b; font-size: 0.8rem;">Combined current of all wheels</td>
+                </tr>
+                <tr>
+                  <td style="font-weight: 600; color: #f1f5f9;">Typical Consumed Capacity</td>
+                  <td class="mono" style="color: #38bdf8;">Creq,typ</td>
+                  <td id="val-cap-typ" class="mono" style="text-align: right; font-weight: 700; color: #34d399;">46.96</td>
+                  <td style="color: #94a3b8;">Ah</td>
+                  <td style="color: #64748b; font-size: 0.8rem;">Energy budget for mission duration</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+        </div>
+
+      </div>
+
+      <!-- TAB 2: MOTOR & GEARBOX CONFIGURATOR -->
+      <div id="tab-motor-config" class="tab-pane">
+        
+        <div class="glass-card" style="padding: 24px;">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; flex-wrap: wrap; gap: 10px;">
+            <div>
+              <h3 style="font-size: 1.1rem; font-weight: 700; color: #f8fafc;">
+                ⚙️ Base Motor (Ungeared) & Gearbox Configurator
+              </h3>
+              <p style="font-size: 0.8rem; color: #94a3b8;">
+                Enter your custom motor name and specs below. Click the update button to generate the customized DOCX/PDF report!
+              </p>
+            </div>
+            <div style="display: flex; gap: 6px;">
+              <button id="btn-preset-megatorque" class="btn btn-secondary" style="padding: 4px 8px; font-size: 0.72rem;">Mega Torque</button>
+              <button id="btn-preset-rs775" class="btn btn-secondary" style="padding: 4px 8px; font-size: 0.72rem;">RS-775 DC</button>
+              <button id="btn-preset-bldc" class="btn btn-secondary" style="padding: 4px 8px; font-size: 0.72rem;">24V BLDC</button>
+            </div>
+          </div>
+
+          <!-- Motor Name -->
+          <div style="margin-bottom: 16px;">
+            <label style="font-size: 0.78rem; color: #94a3b8; display: block; margin-bottom: 4px;">Actuator / Motor Model Name</label>
+            <input id="motor-name" type="text" style="background: #0f172a; border: 1px solid rgba(255,255,255,0.1); color: #f8fafc; padding: 6px 10px; border-radius: 6px; font-size: 0.85rem; width: 100%;" value="Custom DC Motor">
+          </div>
+
+          <!-- Base Motor Parameters Grid -->
+          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; margin-bottom: 24px; border-top: 1px solid rgba(255,255,255,0.06); padding-top: 16px;">
+            
+            <div>
+              <label style="font-size: 0.78rem; color: #94a3b8; display: block; margin-bottom: 4px;">Rated Bus Voltage (V DC)</label>
+              <input id="motor-voltage" type="number" step="0.5" value="18.0">
+            </div>
+
+            <div>
+              <label style="font-size: 0.78rem; color: #94a3b8; display: block; margin-bottom: 4px;">Base Motor Continuous Torque (N·m)</label>
+              <input id="motor-base-torque" type="number" step="0.001" value="0.1504" title="Ungeared continuous torque at motor shaft">
+            </div>
+
+            <div>
+              <label style="font-size: 0.78rem; color: #94a3b8; display: block; margin-bottom: 4px;">Base Motor Rated Speed (RPM)</label>
+              <input id="motor-base-speed" type="number" step="100" value="17014">
+            </div>
+
+            <div>
+              <label style="font-size: 0.78rem; color: #94a3b8; display: block; margin-bottom: 4px;">Rated Continuous Current (A)</label>
+              <input id="motor-rated-curr" type="number" step="0.1" value="18.7">
+            </div>
+
+            <div>
+              <label style="font-size: 0.78rem; color: #94a3b8; display: block; margin-bottom: 4px;">Peak Stall Current (A)</label>
+              <input id="motor-stall-curr" type="number" step="1.0" value="130.0">
+            </div>
+
+            <div>
+              <label style="font-size: 0.78rem; color: #94a3b8; display: block; margin-bottom: 4px;">Base Motor Stall Torque (N·m)</label>
+              <input id="motor-stall-torque" type="number" step="0.01" value="0.95">
+            </div>
+
+            <div>
+              <label style="font-size: 0.78rem; color: #94a3b8; display: block; margin-bottom: 4px;">No-Load Current (A)</label>
+              <input id="motor-noload-curr" type="number" step="0.1" value="1.2">
+            </div>
+
+            <div>
+              <label style="font-size: 0.78rem; color: #94a3b8; display: block; margin-bottom: 4px;">No-Load Speed (RPM)</label>
+              <input id="motor-noload-speed" type="number" step="100" value="19500">
+            </div>
+
+          </div>
+
+          <!-- Gearbox Configuration Grid -->
+          <h4 style="font-size: 0.95rem; font-weight: 700; color: #38bdf8; margin-bottom: 12px;">
+            ⚙️ Gearbox Reduction & Efficiency Parameters
+          </h4>
+
+          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; margin-bottom: 24px;">
+            
+            <div>
+              <div style="display: flex; justify-content: space-between; font-size: 0.78rem; color: #94a3b8; margin-bottom: 4px;">
+                <span>Gearbox Ratio (1 : G)</span>
+                <span id="gearbox-ratio-val" class="mono" style="color: #38bdf8; font-weight: 600;">1:181</span>
+              </div>
+              <input id="gearbox-ratio" type="number" step="1" min="1" max="1000" value="181">
+            </div>
+
+            <div>
+              <div style="display: flex; justify-content: space-between; font-size: 0.78rem; color: #94a3b8; margin-bottom: 4px;">
+                <span>Gearbox Efficiency (ηgb)</span>
+                <span id="gearbox-eff-val" class="mono" style="color: #38bdf8; font-weight: 600;">90%</span>
+              </div>
+              <input id="gearbox-eff" type="range" min="0.50" max="0.98" step="0.01" value="0.90">
+            </div>
+
+            <div>
+              <label style="font-size: 0.78rem; color: #94a3b8; display: block; margin-bottom: 4px;">Gearbox Max / Breaking Torque (N·m)</label>
+              <input id="gearbox-breaking" type="number" step="0.1" value="19.61" title="Mechanical shear breaking torque of internal gears">
+            </div>
+
+          </div>
+
+          <!-- Action Button to Update Report -->
+          <div style="margin-bottom: 24px; display: flex; align-items: center; gap: 12px;">
+            <button id="btn-generate-report-tab" class="btn btn-accent" style="padding: 10px 18px; font-size: 0.85rem;">
+              ⚡ Re-generate & Download Report with Custom Motor
+            </button>
+            <span style="font-size: 0.78rem; color: #94a3b8;">Updates Section 4 & Section 5 in both .docx and .pdf files.</span>
+          </div>
+
+          <!-- Torque Bar Visualizer -->
+          <div style="margin-bottom: 20px;">
+            <div style="display: flex; justify-content: space-between; font-size: 0.8rem; color: #94a3b8; margin-bottom: 6px;">
+              <span>Continuous Output Torque vs Geared Motor Capability</span>
+              <span id="gauge-current-val" class="mono" style="color: #34d399; font-weight: 700;">Continuous: 13.15 N·m</span>
+            </div>
+
+            <div style="width: 100%; height: 24px; background: #1e293b; border-radius: 12px; position: relative; overflow: hidden; border: 1px solid rgba(255,255,255,0.1);">
+              <div id="torque-gauge-fill" style="width: 43.8%; height: 100%; background: linear-gradient(90deg, #10b981, #0284c7); border-radius: 12px 0 0 12px; transition: width 0.3s ease;"></div>
+            </div>
+          </div>
+
+          <!-- Compliance Matrix Table -->
+          <table class="styled-table">
+            <thead>
+              <tr>
+                <th>Performance Metric</th>
+                <th>Rover Demand</th>
+                <th>Geared Capability</th>
+                <th>Safety Margin</th>
+                <th>Compliance Verdict</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td style="font-weight: 600;">Continuous Slope Torque</td>
+                <td id="mc-toutput" class="mono">13.15 N·m</td>
+                <td id="mc-rated-torque" class="mono">24.52 N·m</td>
+                <td id="mc-toutput-headroom" style="color: #34d399; font-weight: 700;">1.86× Load Margin</td>
+                <td><span class="badge badge-emerald">PASSED (Safe)</span></td>
+              </tr>
+              <tr>
+                <td style="font-weight: 600;">Nominal Wheel Speed</td>
+                <td id="mc-rpm" class="mono">17.7 RPM</td>
+                <td id="mc-rated-rpm" class="mono">94.0 RPM</td>
+                <td id="mc-rpm-headroom" style="color: #34d399; font-weight: 700;">5.31× Reserve</td>
+                <td><span class="badge badge-emerald">PASSED (Agile)</span></td>
+              </tr>
+              <tr>
+                <td style="font-weight: 600;">Gearbox Breaking Strength</td>
+                <td id="mc-breaking" class="mono">13.15 N·m</td>
+                <td id="mc-breaking-limit" class="mono">19.61 N·m</td>
+                <td style="color: #34d399; font-weight: 700;">Mechanical Margin</td>
+                <td><span class="badge badge-emerald">PASSED</span></td>
+              </tr>
+              <tr>
+                <td style="font-weight: 600;">Peak Design Torque (SF=2)</td>
+                <td id="mc-tdesign" class="mono">26.30 N·m</td>
+                <td id="mc-tdesign-limit" class="mono">19.61 N·m</td>
+                <td style="color: #f59e0b; font-weight: 700;">Peak Shock Check</td>
+                <td><span class="badge badge-amber">LIMIT CURRENT</span></td>
+              </tr>
+            </tbody>
+          </table>
+
+        </div>
+
+      </div>
+
+      <!-- TAB 3: POWER & BATTERY LAB -->
+      <div id="tab-battery" class="tab-pane">
+        
+        <div class="glass-card" style="padding: 24px;">
+          <h3 style="font-size: 1.05rem; font-weight: 700; color: #f8fafc; margin-bottom: 16px;">
+            🔋 Mission Battery Sizing (Calculated Strictly From Motor Specs)
+          </h3>
+
+          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; margin-bottom: 24px;">
+            
+            <!-- Method 1 -->
+            <div class="glass-panel" style="padding: 18px; border-top: 3px solid #f59e0b;">
+              <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+                <h4 style="font-size: 0.9rem; font-weight: 700; color: #f8fafc;">Method 1: Conservative Duty Cycle</h4>
+                <span class="badge badge-amber">Worst-Case</span>
+              </div>
+              <p style="font-size: 0.75rem; color: #94a3b8; margin-bottom: 12px;">
+                Calculated from base motor rated current and high-load obstacle surge.
+              </p>
+
+              <div style="display: flex; flex-direction: column; gap: 6px; font-size: 0.8rem;">
+                <div style="display: flex; justify-content: space-between;">
+                  <span style="color: #94a3b8;">Total Current (6 Motors):</span>
+                  <span id="bat-m1-itotal" class="mono" style="color: #f8fafc; font-weight: 700;">185.76 A</span>
+                </div>
+                <div style="display: flex; justify-content: space-between;">
+                  <span style="color: #94a3b8;">40-Min Consumed Capacity:</span>
+                  <span id="bat-m1-cap" class="mono" style="color: #f59e0b; font-weight: 800; font-size: 1.05rem;">123.84 Ah</span>
+                </div>
+                <div style="display: flex; justify-content: space-between;">
+                  <span style="color: #94a3b8;">Discharge C-Rating:</span>
+                  <span class="mono" style="color: #38bdf8; font-weight: 700;">1.50 C</span>
+                </div>
+                <div style="display: flex; justify-content: space-between;">
+                  <span style="color: #94a3b8;">Recommended Pack (80% DoD):</span>
+                  <span id="bat-m1-dod" class="mono" style="color: #34d399; font-weight: 700;">154.8 Ah</span>
+                </div>
+                <div style="display: flex; justify-content: space-between;">
+                  <span style="color: #94a3b8;">Peak Surge:</span>
+                  <span id="bat-m1-peak" class="mono" style="color: #ef4444; font-weight: 700;">480 A</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Method 2 -->
+            <div class="glass-panel" style="padding: 18px; border-top: 3px solid #10b981;">
+              <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+                <h4 style="font-size: 0.9rem; font-weight: 700; color: #f8fafc;">Method 2: Typical Mission</h4>
+                <span class="badge badge-emerald">Standard IRC</span>
+              </div>
+              <p style="font-size: 0.75rem; color: #94a3b8; margin-bottom: 12px;">
+                20% hill climb at motor rated load + 80% flat ground cruising.
+              </p>
+
+              <div style="display: flex; flex-direction: column; gap: 6px; font-size: 0.8rem;">
+                <div style="display: flex; justify-content: space-between;">
+                  <span style="color: #94a3b8;">Total Current (6 Motors):</span>
+                  <span id="bat-m2-itotal" class="mono" style="color: #f8fafc; font-weight: 700;">70.44 A</span>
+                </div>
+                <div style="display: flex; justify-content: space-between;">
+                  <span style="color: #94a3b8;">40-Min Consumed Capacity:</span>
+                  <span id="bat-m2-cap" class="mono" style="color: #34d399; font-weight: 800; font-size: 1.05rem;">46.96 Ah</span>
+                </div>
+                <div style="display: flex; justify-content: space-between;">
+                  <span style="color: #94a3b8;">Discharge C-Rating:</span>
+                  <span class="mono" style="color: #38bdf8; font-weight: 700;">1.50 C</span>
+                </div>
+                <div style="display: flex; justify-content: space-between;">
+                  <span style="color: #94a3b8;">Recommended Pack (80% DoD):</span>
+                  <span id="bat-m2-dod" class="mono" style="color: #34d399; font-weight: 700;">58.7 Ah (~60 Ah)</span>
+                </div>
+                <div style="display: flex; justify-content: space-between;">
+                  <span style="color: #94a3b8;">Peak Burst:</span>
+                  <span id="bat-m2-peak" class="mono" style="color: #38bdf8; font-weight: 700;">112.2 A</span>
+                </div>
+              </div>
+            </div>
+
+          </div>
+
+          <!-- Dynamic Battery Architecture Recommendation -->
+          <div style="border-top: 1px solid rgba(255,255,255,0.08); padding-top: 20px;">
+            <h4 style="font-size: 0.95rem; font-weight: 700; color: #f8fafc; margin-bottom: 12px;">
+              🔋 Pack Voltage & Chemistry Recommendation (Derived from Motor Voltage)
+            </h4>
+
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px;">
+              <div class="glass-panel" style="padding: 12px;">
+                <div style="font-size: 0.72rem; color: #94a3b8;">Matching Cell Topology</div>
+                <div id="bat-topo-chem" style="font-size: 0.88rem; font-weight: 700; color: #38bdf8; margin-top: 2px;">5S LiPo (18.5V) or 6S LiFePO4 (19.2V)</div>
+                <div style="font-size: 0.72rem; color: #64748b;">Derived for input bus voltage</div>
+              </div>
+
+              <div class="glass-panel" style="padding: 12px;">
+                <div style="font-size: 0.72rem; color: #94a3b8;">Target Pack Capacity</div>
+                <div id="bat-topo-cap" style="font-size: 0.88rem; font-weight: 700; color: #34d399; margin-top: 2px;">60.0 Ah Pack (with 25% Reserve)</div>
+                <div style="font-size: 0.72rem; color: #64748b;">80% Max Depth of Discharge</div>
+              </div>
+
+              <div class="glass-panel" style="padding: 12px;">
+                <div style="font-size: 0.72rem; color: #94a3b8;">BMS Discharge Sizing</div>
+                <div id="bat-topo-bms" style="font-size: 0.88rem; font-weight: 700; color: #f59e0b; margin-top: 2px;">150 A Cont. / 450 A Peak</div>
+                <div style="font-size: 0.72rem; color: #64748b;">High-rate cells (≥ 10C burst)</div>
+              </div>
+            </div>
+          </div>
+
+        </div>
+
+      </div>
+
+      <!-- TAB 4: STEP-BY-STEP PHYSICS -->
+      <div id="tab-tractive" class="tab-pane">
+        
+        <div class="glass-card" style="padding: 20px;">
+          <h3 style="font-size: 1.05rem; font-weight: 700; color: #f8fafc; margin-bottom: 6px;">
+            Step-by-Step Tractive Force & Torque Calculations
+          </h3>
+          <p style="font-size: 0.82rem; color: #94a3b8;">
+            Derived from first-principles longitudinal terramechanics. All formulas, live substitutions, and verified SI results:
+          </p>
+        </div>
+
+        <!-- Step 3.1 -->
+        <div class="glass-card" style="padding: 16px 20px; border-left: 4px solid #38bdf8;">
+          <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px;">
+            <span style="font-size: 0.8rem; font-weight: 800; color: #38bdf8;">STEP 3.1: TOTAL GRAVITATIONAL WEIGHT (W)</span>
+            <span class="badge badge-blue">Verified</span>
+          </div>
+          <div style="font-size: 0.85rem; margin-bottom: 6px;">
+            <div><strong style="color: #94a3b8;">Equation:</strong> <span class="mono" style="color: #f8fafc;">W = m · g</span></div>
+            <div><strong style="color: #94a3b8;">Substitution:</strong> <span id="step-w-sub" class="mono" style="color: #cbd5e1;">W = 65 kg × 9.81 m/s²</span></div>
+            <div><strong style="color: #94a3b8;">Result:</strong> <span id="step-w-res" class="mono" style="color: #34d399; font-weight: 700;">637.65 N</span></div>
+          </div>
+          <div style="font-size: 0.75rem; color: #64748b; font-style: italic;">
+            💡 Total downward gravitational force acting on the rover's integrated mass.
+          </div>
+        </div>
+
+        <!-- Step 3.2 -->
+        <div class="glass-card" style="padding: 16px 20px; border-left: 4px solid #38bdf8;">
+          <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px;">
+            <span style="font-size: 0.8rem; font-weight: 800; color: #38bdf8;">STEP 3.2: SLOPE FORCE RESOLUTION (Fgrade & N)</span>
+            <span class="badge badge-blue">Verified</span>
+          </div>
+          <div style="font-size: 0.85rem; margin-bottom: 6px;">
+            <div><strong style="color: #94a3b8;">Equation:</strong> <span class="mono" style="color: #f8fafc;">Fgrade = m·g·sin(θ)   |   N = m·g·cos(θ)</span></div>
+            <div><strong style="color: #94a3b8;">Substitution:</strong> <span id="step-slope-sub" class="mono" style="color: #cbd5e1;">Fgrade = 637.65 × sin(45°) = 450.89 N</span></div>
+            <div><strong style="color: #94a3b8;">Result:</strong> <span id="step-slope-res" class="mono" style="color: #34d399; font-weight: 700;">Fgrade = 450.89 N | N = 450.89 N</span></div>
+          </div>
+          <div style="font-size: 0.75rem; color: #64748b; font-style: italic;">
+            💡 Gravity splits into parallel downslope pull (Grade Force) and perpendicular ground clamping force (N).
+          </div>
+        </div>
+
+        <!-- Step 3.3 -->
+        <div class="glass-card" style="padding: 16px 20px; border-left: 4px solid #38bdf8;">
+          <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px;">
+            <span style="font-size: 0.8rem; font-weight: 800; color: #38bdf8;">STEP 3.3: SOIL ROLLING RESISTANCE (Frr)</span>
+            <span class="badge badge-blue">Verified</span>
+          </div>
+          <div style="font-size: 0.85rem; margin-bottom: 6px;">
+            <div><strong style="color: #94a3b8;">Equation:</strong> <span class="mono" style="color: #f8fafc;">Frr = Crr · N = Crr · m · g · cos(θ)</span></div>
+            <div><strong style="color: #94a3b8;">Substitution:</strong> <span id="step-rr-sub" class="mono" style="color: #cbd5e1;">Frr = 0.05 × 450.89 N</span></div>
+            <div><strong style="color: #94a3b8;">Result:</strong> <span id="step-rr-res" class="mono" style="color: #34d399; font-weight: 700;">22.54 N</span></div>
+          </div>
+          <div style="font-size: 0.75rem; color: #64748b; font-style: italic;">
+            💡 Soil compaction and tire hysteresis resistance, correctly computed from normal force N on slope.
+          </div>
+        </div>
+
+        <!-- Step 3.5 -->
+        <div class="glass-card" style="padding: 16px 20px; border-left: 4px solid #38bdf8;">
+          <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px;">
+            <span style="font-size: 0.8rem; font-weight: 800; color: #38bdf8;">STEP 3.5: TOTAL REQUIRED TRACTIVE FORCE (Ftotal)</span>
+            <span class="badge badge-emerald">Audited Sum</span>
+          </div>
+          <div style="font-size: 0.85rem; margin-bottom: 6px;">
+            <div><strong style="color: #94a3b8;">Equation:</strong> <span class="mono" style="color: #f8fafc;">Ftotal = Fgrade + Frr + FD ≈ Fgrade + Frr</span></div>
+            <div><strong style="color: #94a3b8;">Substitution:</strong> <span id="step-ftotal-sub" class="mono" style="color: #cbd5e1;">Ftotal = 450.89 N + 22.54 N + 0.002 N</span></div>
+            <div><strong style="color: #94a3b8;">Result:</strong> <span id="step-ftotal-res" class="mono" style="color: #34d399; font-weight: 700;">473.43 N</span></div>
+          </div>
+          <div style="font-size: 0.75rem; color: #64748b; font-style: italic;">
+            💡 Total forward thrust the wheels must exert against ground to sustain steady climb.
+          </div>
+        </div>
+
+        <!-- Step 3.8 -->
+        <div class="glass-card" style="padding: 16px 20px; border-left: 4px solid #38bdf8;">
+          <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px;">
+            <span style="font-size: 0.8rem; font-weight: 800; color: #38bdf8;">STEP 3.8: GEARBOX OUTPUT TORQUE WITH EFFICIENCY (Toutput)</span>
+            <span class="badge badge-emerald">Audited</span>
+          </div>
+          <div style="font-size: 0.85rem; margin-bottom: 6px;">
+            <div><strong style="color: #94a3b8;">Equation:</strong> <span class="mono" style="color: #f8fafc;">Toutput = Twheel / η</span></div>
+            <div><strong style="color: #94a3b8;">Substitution:</strong> <span id="step-toutput-sub" class="mono" style="color: #cbd5e1;">Toutput = 11.84 N·m / 0.90</span></div>
+            <div><strong style="color: #94a3b8;">Result:</strong> <span id="step-toutput-res" class="mono" style="color: #34d399; font-weight: 700;">13.15 N·m (134.1 kg·cm)</span></div>
+          </div>
+          <div style="font-size: 0.75rem; color: #64748b; font-style: italic;">
+            💡 Compensates for transmission and bearing friction losses so required torque reaches ground.
+          </div>
+        </div>
+
+        <!-- Step 3.9 -->
+        <div class="glass-card" style="padding: 16px 20px; border-left: 4px solid #38bdf8;">
+          <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px;">
+            <span style="font-size: 0.8rem; font-weight: 800; color: #38bdf8;">STEP 3.9: DESIGN PEAK TORQUE WITH SAFETY FACTOR (Tdesign)</span>
+            <span class="badge badge-emerald">Audited</span>
+          </div>
+          <div style="font-size: 0.85rem; margin-bottom: 6px;">
+            <div><strong style="color: #94a3b8;">Equation:</strong> <span class="mono" style="color: #f8fafc;">Tdesign = Toutput · SF</span></div>
+            <div><strong style="color: #94a3b8;">Substitution:</strong> <span id="step-tdesign-sub" class="mono" style="color: #cbd5e1;">Tdesign = 13.15 N·m × 2.0</span></div>
+            <div><strong style="color: #94a3b8;">Result:</strong> <span id="step-tdesign-res" class="mono" style="color: #34d399; font-weight: 700;">26.30 N·m (268.2 kg·cm)</span></div>
+          </div>
+          <div style="font-size: 0.75rem; color: #64748b; font-style: italic;">
+            💡 Safety Factor provides reserve torque for dynamic shock, rock steps, and obstacle stalls.
+          </div>
+        </div>
+
+      </div>
+
+      <!-- TAB 5: AUDIT & CORRECTION LOG -->
+      <div id="tab-audit" class="tab-pane">
+        
+        <div class="glass-card" style="padding: 24px;">
+          <h3 style="font-size: 1.05rem; font-weight: 700; color: #f8fafc; margin-bottom: 8px;">
+            📝 Appendix A: Independent Mathematical Audit & Notes Correction Log
+          </h3>
+          <p style="font-size: 0.82rem; color: #94a3b8; margin-bottom: 16px;">
+            Every formula and arithmetic step in the working notes was audited against first-principles mechanics:
+          </p>
+
+          <div style="overflow-x: auto;">
+            <table class="styled-table">
+              <thead>
+                <tr>
+                  <th>Section / Item</th>
+                  <th>Raw Notes Entry</th>
+                  <th>Verified Correct Value</th>
+                  <th>Error Type</th>
+                  <th>Impact & Correction Rationale</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td style="font-weight: 600; color: #f1f5f9;">Slope Incline Heading</td>
+                  <td class="mono" style="color: #ef4444;">"Force Components on a 30° Slope"</td>
+                  <td class="mono" style="color: #34d399;">Force Components on a 45° Slope</td>
+                  <td><span class="badge badge-amber">Header Typo</span></td>
+                  <td style="color: #94a3b8; font-size: 0.8rem;">
+                    Notes evaluated sin(45°) = 0.7071 correctly (yielding 450.88 N), but labeled the section heading as 30°. Fixed to 45°.
+                  </td>
+                </tr>
+                <tr>
+                  <td style="font-weight: 600; color: #f1f5f9;">Total Tractive Force</td>
+                  <td class="mono" style="color: #ef4444;">"Ftotal = 480.88 + 22.544 = 503.42 N"</td>
+                  <td class="mono" style="color: #34d399;">Ftotal = 450.89 + 22.54 = 473.43 N</td>
+                  <td><span class="badge badge-red">Arithmetic (+30 N)</span></td>
+                  <td style="color: #94a3b8; font-size: 0.8rem;">
+                    Accidentally transcribed 450.88 N as 480.88 N, introducing a +30 N error into Ftotal (503.42 N vs 473.43 N).
+                  </td>
+                </tr>
+                <tr>
+                  <td style="font-weight: 600; color: #f1f5f9;">Downstream Torques</td>
+                  <td class="mono" style="color: #ef4444;">
+                    Twheel = 12.59 N·m<br>
+                    Toutput = 13..98 N·m<br>
+                    Tdesign = 27.96 N·m
+                  </td>
+                  <td class="mono" style="color: #34d399;">
+                    Twheel = 11.84 N·m<br>
+                    Toutput = 13.15 N·m<br>
+                    Tdesign = 26.30 N·m
+                  </td>
+                  <td><span class="badge badge-amber">Propagated Error</span></td>
+                  <td style="color: #94a3b8; font-size: 0.8rem;">
+                    Corrected downstream torques derived from accurate Ftotal. Fixed double-period typo '13..98'. Lowers required continuous torque to 13.15 N·m, expanding motor margin from 1.75× to 1.86×.
+                  </td>
+                </tr>
+                <tr>
+                  <td style="font-weight: 600; color: #f1f5f9;">Speed & Power Unit</td>
+                  <td class="mono" style="color: #ef4444;">
+                    V = 0.267 m/s<br>
+                    Itotal = 185.76 W
+                  </td>
+                  <td class="mono" style="color: #34d399;">
+                    v = 0.278 m/s (500/1800)<br>
+                    Itotal = 185.76 A
+                  </td>
+                  <td><span class="badge badge-blue">Transcription Slip</span></td>
+                  <td style="color: #94a3b8; font-size: 0.8rem;">
+                    500 m / 1800 s = 0.2778 m/s (Notes got 17.7 RPM right). Corrected electrical current unit typo 'W' to 'A'.
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+        </div>
+
+      </div>
+
+    </section>
+
+  </main>
+
+  <!-- =============================================================
+       FOOTER
+  ============================================================= -->
+  <footer style="border-top: 1px solid var(--border-subtle); background: rgba(10, 15, 29, 0.8); padding: 14px 24px; margin-top: auto;">
+    <div style="max-width: 1440px; margin: 0 auto; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; font-size: 0.78rem; color: #64748b;">
+      <div>
+        IRC 2026 6WD Rover Sizing System • Student Robotics Team • Dynamic Motor & Battery Configurator
+      </div>
+      <div style="display: flex; gap: 16px;">
+        <a href="IRC_Rover_DriveTrain_Sizing_Report.pdf" download style="color: #38bdf8; text-decoration: none;">📥 Download PDF</a>
+        <a href="IRC_Rover_DriveTrain_Sizing_Report.docx" download style="color: #38bdf8; text-decoration: none;">📥 Download DOCX</a>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Application Logic -->
+  <script src="app.js"></script>
+</body>
+</html>
